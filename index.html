@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Spectral:ital,wght@0,400;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#dfe0dc;--panel:#f3f3f0;--ink:#1d211f;--line:#b9bcb6;--accent:#345c4c}
+@media(prefers-color-scheme:dark){:root{--bg:#171a19;--panel:#222624;--ink:#e6e7e2;--line:#414743;--accent:#8fc0aa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Spectral,Georgia,serif;display:grid;grid-template-columns:340px 1fr;height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:20px;overflow:auto}
+main{overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:24px;align-content:start}
+h1{font:italic 30px "EB Garamond",serif;margin:0 0 16px}
+label{display:block;margin:14px 0 4px}
+textarea,select,input,button{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:7px}
+input[type=range]{padding:0;accent-color:var(--accent)}
+button{cursor:pointer;margin-top:12px}
+button.main{background:var(--accent);color:var(--panel)}
+small{display:block;opacity:.75;margin-top:4px}
+figure{margin:0}
+canvas{width:100%;height:auto;display:block;box-shadow:0 6px 24px #0004}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:700px){body{display:block;height:auto}}
+</style>
+</head>
+<body>
+<aside>
+<h1>Quote Studio</h1>
+<label for="text">Your texts</label>
+<textarea id="text" rows="10">The quiet hours know
+my name *better than noon does*.
+— your name
+
+---
+
+Some days I am the question,
+__some days the slow answer__.
+— your name</textarea>
+<small>Separate cards with a line of ---. Start an author line with —. Use *highlight* and __underline__.</small>
+
+<label for="files">Your background images</label>
+<input id="files" type="file" accept="image/*" multiple>
+<small>Pick as many as you like. Leave empty to use paper and solid styles.</small>
+
+<label for="style">Style</label>
+<select id="style"></select>
+
+<label for="pair">With several images and texts</label>
+<select id="pair">
+<option value="cycle">Pair them in order</option>
+<option value="all">Every text on every image</option>
+</select>
+
+<label for="ratio">Shape</label>
+<select id="ratio">
+<option value="1350">Portrait 4:5</option>
+<option value="1080">Square</option>
+<option value="1920">Story 9:16</option>
+<option value="810">Landscape 4:3</option>
+</select>
+
+<label for="size">Text size</label><input id="size" type="range" min="28" max="100" value="56">
+<label for="pos">Text position, top to bottom</label><input id="pos" type="range" min="0" max="100" value="50">
+<label for="dim">Image overlay strength</label><input id="dim" type="range" min="0" max="85" value="45">
+<button class="main" id="all">Download all as PNG</button>
+</aside>
+<main id="out" aria-live="polite"></main>
+
+<script>
+const G='"EB Garamond", Georgia, serif', S='Spectral, Georgia, serif', F='"IM Fell English", Georgia, serif';
+const STYLES={
+ dark:{name:'Night reader',bg:'#161718',card:'#1e1e1e',ink:'#eee',font:S,align:'left',fade:true},
+ clean:{name:'Clean white',bg:'#fff',ink:'#333',font:G,align:'left',quote:true,ulAuthor:true},
+ minimal:{name:'Quiet grey',bg:'#ebeae8',ink:'#161616',font:G,align:'left',quote:true,italicAuthor:true,small:.85},
+ book:{name:'Typed page',bg:'#dedbd3',ink:'#181715',font:F,align:'left',grain:true},
+ mark:{name:'Highlighted',bg:'#e8dcc3',ink:'#1d1a16',font:G,align:'center',quote:true,grain:true,autoMark:true,mark:'#b98e6870'},
+ vintage:{name:'Old parchment',bg:'#dfc596',ink:'#221a10',font:'"IM Fell English SC", Georgia, serif',align:'left',quote:true,grain:true,track:2}
+};
+const $=id=>document.getElementById(id);
+let images=[];
+for(const [k,v] of Object.entries(STYLES)) $('style').add(new Option(v.name,k));
+$('style').value='minimal';
+
+// Split "a *b* __c__" into words that carry highlight / underline flags
+function words(line){
+  const out=[];let hl=false,ul=false;
+  for(const part of line.split(/(\*|__|\s+)/)){
+    if(part==='*')hl=!hl;
+    else if(part==='__')ul=!ul;
+    else if(/^\s+$/.test(part)){ if(out.length)out[out.length-1].space=true; }
+    else if(part)out.push({t:part,hl,ul,space:false});
+  }
+  return out;
+}
+function parse(block){
+  const body=[];let author='';
+  for(const l of block.trim().split('\n')){
+    if(/^\s*(—|–|-{1,2}\s)/.test(l)) author=l.replace(/^\s*[—–-]+\s*/,'');
+    else body.push(l.trim());
+  }
+  return {body,author};
+}
+// Typed line breaks are kept; long lines wrap. Words with no space between them stay together.
+function wrap(ctx,body,max){
+  const lines=[];
+  for(const src of body){
+    let line=[],w=0,group=[],gw=0;
+    const flush=()=>{
+      if(!group.length)return;
+      if(line.length&&w+gw>max){lines.push(line);line=[];w=0;}
+      line.push(...group);
+      const last=group[group.length-1];
+      w+=gw+(last.space?ctx.measureText(' ').width:0);
+      group=[];gw=0;
+    };
+    for(const word of words(src)){
+      group.push(word);gw+=ctx.measureText(word.t).width;
+      if(word.space)flush();
+    }
+    flush();lines.push(line);
+  }
+  return lines;
+}
+function grain(ctx,W,H){
+  let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let i=0;i<W*H/180;i++){
+    ctx.fillStyle=r()>.5?'#ffffff22':'#5a3c1418';
+    ctx.fillRect(r()*W,r()*H,1+r()*3,1+r()*2);
+  }
+}
+function draw(canvas,text,img){
+  const s=STYLES[$('style').value],W=1080,H=+$('ratio').value,ctx=canvas.getContext('2d');
+  canvas.width=W;canvas.height=H;
+  const {body,author}=parse(text);
+  let ink=s.ink;
+  ctx.fillStyle=s.bg;ctx.fillRect(0,0,W,H);
+  if(img){
+    const k=Math.max(W/img.width,H/img.height);
+    ctx.drawImage(img,(W-img.width*k)/2,(H-img.height*k)/2,img.width*k,img.height*k);
+    const light=['clean','mark','vintage','book','minimal'].includes($('style').value);
+    ctx.globalAlpha=$('dim').value/100;ctx.fillStyle=light?s.bg:'#000';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+    if(!light)ink='#fff';
+  } else if(s.card){
+    ctx.fillStyle=s.card;ctx.beginPath();ctx.roundRect(40,40,W-80,H-80,36);ctx.fill();
+  }
+  if(s.grain&&!img)grain(ctx,W,H);
+  if(s.quote&&body.length){body[0]='“'+body[0];body[body.length-1]+='”';}
+
+  const pad=110,max=W-pad*2;
+  let size=Math.round($('size').value*(s.small||1)),lines,lh,total;
+  ctx.letterSpacing=(s.track||0)+'px';
+  do{ // shrink until the block fits
+    ctx.font=`${size}px ${s.font}`;
+    lines=wrap(ctx,body,max);lh=size*1.5;
+    total=lines.length*lh+(author?lh*2:0);
+    size-=2;
+  }while((total>H-pad*2||lines.some(l=>ctx.measureText(l.map(w=>w.t).join(' ')).width>max))&&size>14);
+  size+=2;
+
+  let y=pad+Math.max(0,H-pad*2-total)*$('pos').value/100+lh/2;
+  ctx.textBaseline='middle';
+  const space=ctx.measureText(' ').width;
+  // If nothing is marked by hand, the Highlighted style marks alternate lines
+  const manual=body.some(l=>/\*|__/.test(l));
+  lines.forEach((line,i)=>{
+    const width=line.reduce((a,w,j)=>a+ctx.measureText(w.t).width+(w.space&&j<line.length-1?space:0),0);
+    let x=s.align==='center'?(W-width)/2:pad;
+    line.forEach((w,j)=>{
+      const ww=ctx.measureText(w.t).width,gap=w.space&&j<line.length-1?space:0;
+      const auto=s.autoMark&&!manual;
+      if(w.hl||(auto&&i%2===0)){ctx.fillStyle=s.mark||'#d9b45a66';ctx.fillRect(x,y-size*.55,ww+gap,size*1.1);}
+      ctx.fillStyle=ink;ctx.fillText(w.t,x,y);
+      if(w.ul||(auto&&i%2===1))ctx.fillRect(x,y+size*.55,ww+gap,2.5);
+      x+=ww+gap;
+    });
+    y+=lh;
+  });
+  if(author){
+    ctx.font=`${s.italicAuthor?'italic ':''}${size*.85}px ${s.font}`;
+    const label='— '+author,aw=ctx.measureText(label).width;
+    const x=s.align==='center'?(W-aw)/2:pad+(s.italicAuthor?60:0);
+    ctx.fillStyle=ink;ctx.fillText(label,x,y+lh*.7);
+    if(s.ulAuthor)ctx.fillRect(x,y+lh*.7+size*.5,aw,2);
+  }
+  if(s.fade&&!img){
+    const g=ctx.createLinearGradient(0,H*.72,0,H-42);
+    g.addColorStop(0,'#1e1e1e00');g.addColorStop(1,'#1e1e1ecc');
+    ctx.fillStyle=g;ctx.fillRect(44,H*.72,W-88,H*.28-60);
+  }
+}
+function render(){
+  const texts=$('text').value.split(/^\s*---\s*$/m).filter(t=>t.trim());
+  let jobs=[];
+  if(!images.length) jobs=texts.map(t=>[t]);
+  else if($('pair').value==='all') images.forEach(i=>texts.forEach(t=>jobs.push([t,i])));
+  else if(texts.length) for(let n=0;n<Math.max(texts.length,images.length);n++) jobs.push([texts[n%texts.length],images[n%images.length]]);
+  const out=$('out');out.textContent=jobs.length?'':'Type some text on the left to make your first card.';
+  jobs.forEach(([t,img],n)=>{
+    const fig=document.createElement('figure'),c=document.createElement('canvas'),b=document.createElement('button');
+    c.setAttribute('role','img');c.setAttribute('aria-label',t);
+    b.textContent='Download PNG';b.onclick=()=>save(c,n);
+    fig.append(c,b);out.append(fig);draw(c,t,img);
+  });
+}
+function save(c,n){
+  c.toBlob(blob=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=`quote-${n+1}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+}
+$('all').onclick=()=>document.querySelectorAll('canvas').forEach((c,n)=>setTimeout(()=>save(c,n),n*350));
+$('files').onchange=async e=>{
+  const results=await Promise.allSettled([...e.target.files].map(f=>createImageBitmap(f)));
+  images=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  const bad=results.length-images.length;
+  render();
+  if(bad)alert(bad+' file(s) could not be read. Try JPG, PNG or WebP.');
+};
+let timer;
+document.querySelector('aside').addEventListener('input',e=>{
+  if(e.target.id==='files')return;
+  clearTimeout(timer);timer=setTimeout(render,200);
+});
+// Canvas needs the web fonts loaded before drawing; fall back if offline
+render();
+Promise.allSettled(['40px "EB Garamond"','italic 40px "EB Garamond"','40px Spectral','40px "IM Fell English"','40px "IM Fell English SC"'].map(f=>document.fonts.load(f))).then(render);
+document.fonts.ready.then(render);
+</script>
+</body>
+</html>
