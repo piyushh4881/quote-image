@@ -20,6 +20,7 @@ button{cursor:pointer;margin-top:12px}
 button.main{background:var(--accent);color:var(--panel)}
 small{display:block;opacity:.75;margin-top:4px}
 figure{margin:0}
+#thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#thumbs canvas{width:56px;height:56px;box-shadow:none}
 canvas{width:100%;height:auto;display:block;box-shadow:0 6px 24px #0004}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:700px){body{display:block;height:auto}}
@@ -36,6 +37,8 @@ canvas{width:100%;height:auto;display:block;box-shadow:0 6px 24px #0004}
 <small>Ctrl+Enter also adds. To paste several at once, put a line of --- between them.</small>
 <label for="files">Background images</label>
 <input id="files" type="file" accept="image/*" multiple>
+<small id="count">No images yet. You can also drag images onto the page.</small>
+<div id="thumbs"></div>
 <small>Images repeat in order if you have fewer than quotes.</small>
 <button id="shuffle">Shuffle images</button>
 <button id="clearImg">Remove all images</button>
@@ -242,7 +245,7 @@ function add(){
 $('add').onclick=add;
 $('text').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))add();};
 $('all').onclick=async()=>{
-  const all=[...document.querySelectorAll('canvas')];
+  const all=[...document.querySelectorAll('#out canvas')];
   if(!all.length)return say('Add a quote first.');
   for(const [n,c] of all.entries()){
     say(`Downloading ${n+1} of ${all.length}`);await save(c,n);
@@ -256,20 +259,41 @@ $('shuffle').onclick=()=>{
   for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
   quotes.forEach((q,n)=>q.img=order[n]);render();
 };
-$('clearImg').onclick=()=>{images=[];swapFrom=null;quotes.forEach(q=>q.img=null);say('Images removed.');render();};
+$('clearImg').onclick=()=>{images=[];swapFrom=null;quotes.forEach(q=>q.img=null);thumbs();say('Images removed.');render();};
 $('clearQ').onclick=e=>{
   const b=e.target;
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Click again to remove all';setTimeout(()=>{delete b.dataset.sure;b.textContent='Remove all quotes';},3000);return;}
   quotes=[];swapFrom=null;keep();render();
 };
-$('files').onchange=async e=>{
-  const results=await Promise.allSettled([...e.target.files].map(f=>createImageBitmap(f)));
+// createImageBitmap first, then an <img> element as a second try
+async function load(file){
+  try{return await createImageBitmap(file);}catch(e){}
+  const url=URL.createObjectURL(file),img=new Image();img.src=url;
+  try{await img.decode();return img;}finally{URL.revokeObjectURL(url);}
+}
+function thumbs(){
+  $('thumbs').textContent='';
+  images.forEach((img,i)=>{
+    const c=document.createElement('canvas');c.width=c.height=112;c.title='Image '+(i+1);
+    const k=Math.max(112/img.width,112/img.height);
+    c.getContext('2d').drawImage(img,(112-img.width*k)/2,(112-img.height*k)/2,img.width*k,img.height*k);
+    $('thumbs').append(c);
+  });
+  $('count').textContent=images.length?images.length+' images added.':'No images yet. You can also drag images onto the page.';
+}
+async function addFiles(files){
+  if(!files.length)return;
+  $('count').textContent='Loading images…';
+  const results=await Promise.allSettled(files.map(load));
   const good=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
-  images.push(...good);e.target.value='';
-  const bad=results.length-good.length;
-  say(`${images.length} images ready.`+(bad?` ${bad} could not be read; use JPG, PNG or WebP.`:''));
+  images.push(...good);thumbs();
+  const failed=files.filter((f,i)=>results[i].status==='rejected').map(f=>f.name);
+  if(failed.length)$('count').textContent+=' Could not read '+failed.join(', ')+'. Use JPG, PNG or WebP.';
   render();
-};
+}
+$('files').onchange=e=>{const files=[...e.target.files];e.target.value='';addFiles(files);};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();addFiles([...e.dataTransfer.files]);});
 let timer;
 document.querySelector('aside').addEventListener('input',e=>{
   if(e.target.id==='files'||e.target.id==='text')return;
