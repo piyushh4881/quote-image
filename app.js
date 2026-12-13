@@ -75,6 +75,7 @@ function preview(){
   const img=images.length?images[(!box&&quotes[last]?.img!=null)?quotes[last].img:Math.max(n,0)%images.length]:undefined;
   draw($('preview'),box||quotes[last]?.t||'Your words appear here.',img);
   $('goCards').textContent=`My cards (${quotes.length})`;
+  $('tabCount').textContent=quotes.length?`Cards (${quotes.length})`:'Cards';
 }
 function draw(canvas,text,img){
   const s=look(),W=1080,H=+$('ratio').value,ctx=canvas.getContext('2d');
@@ -187,7 +188,7 @@ function add(){
   const parts=$('text').value.split(/^\s*---\s*$/m).map(t=>t.trim()).filter(Boolean);
   if(!parts.length)return say('Type or paste a quote first.');
   parts.forEach(t=>quotes.push({t,img:null}));
-  $('text').value='';$('text').focus();say(`${quotes.length} quotes, ${images.length} images.`);keep();render();
+  $('text').value='';$('text').focus();say('Added to your cards.');keep();render();
 }
 $('add').onclick=add;
 $('text').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))add();};
@@ -259,3 +260,10 @@ $('font').onchange=()=>document.fonts.load('40px '+($('font').value||'serif')).f
 $('dl').onclick=()=>save($('preview'),Math.max(0,quotes.length-1));
 render();
 Promise.allSettled(['40px "EB Garamond"','italic 40px "EB Garamond"','40px Spectral','40px "IM Fell English"','40px "IM Fell English SC"'].map(f=>document.fonts.load(f))).then(render);
+
+function showTab(name){
+  document.body.dataset.tab=name;
+  document.querySelectorAll('[data-go]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.go===name));
+  document.querySelector('aside').scrollTop=0;
+}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>showTab(b.dataset.go));
