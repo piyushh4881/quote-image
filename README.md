@@ -46,6 +46,7 @@ Open http://localhost:8000. No build step or installation is needed beyond Pytho
 | `app.js` | Card drawing and controls |
 | `support.js` | Support panel and reset |
 | `config.js` | Payment settings |
+| `stats.js` | Visitor statistics |
 | `qrcode.js` | QR code library |
 | `guide.html` | Guide and About page |
 
@@ -65,7 +66,7 @@ Base64 is **not encryption**. Anyone can decode it, so never put secrets or bank
 
 ## Privacy
 
-Your photos stay on your device. Quotes and the author name are saved in your browser. Fonts load from Google Fonts.
+Your photos stay on your device. Quotes and the author name are saved in your browser. Fonts load from Google Fonts. If `statsCode` is set in `config.js`, GoatCounter counts visits and button use without cookies.
 
 ## Note on quotes
 

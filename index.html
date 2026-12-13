@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://gc.zgo.at; connect-src https://*.goatcounter.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://*.goatcounter.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Quote Studio</title>
@@ -143,6 +143,7 @@ main figure{padding:6px}main figure button{font-size:13px;padding:6px;margin-top
 <main id="out" aria-live="polite"></main>
 <footer>
 <span>Made by Piyush</span>
+<span id="hits"></span>
 <a href="https://substack.com/@piyushravall" target="_blank" rel="noopener noreferrer">Substack</a>
 <a href="https://github.com/piyushh4881/quote-image" target="_blank" rel="noopener noreferrer">GitHub</a>
 </footer>
@@ -174,8 +175,9 @@ main figure{padding:6px}main figure button{font-size:13px;padding:6px;margin-top
 <p id="none" hidden>Payment options are not set up yet.</p>
 </dialog>
 
-<script src="config.js"></script>
+<script src="config.js?v=8"></script>
 <script src="app.js?v=7"></script>
+<script src="stats.js?v=8"></script>
 <script src="qrcode.js?v=7"></script>
 <script src="support.js?v=7"></script>
 </body>

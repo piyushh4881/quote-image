@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://gc.zgo.at; connect-src https://*.goatcounter.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data: https://*.goatcounter.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Guide and About · Quote Studio</title>
@@ -33,7 +33,7 @@ a{color:var(--accent)}
 <li><b>Copy and open Substack</b> copies a card so you can paste it into a Note.</li>
 <li><b>Reset</b> (tap twice) clears your quotes, author name and images.</li>
 </ol>
-<p>Your images stay on your device. Quotes and the author name are saved in this browser.</p>
+<p>Your images stay on your device. Quotes and the author name are saved in this browser. If visitor stats are on, GoatCounter counts visits and button use without cookies.</p>
 </section>
 <section id="about">
 <h2>About me</h2>
@@ -42,5 +42,7 @@ a{color:var(--accent)}
 <p><a href="https://github.com/piyushh4881/quote-image" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></p>
 </section>
 </main>
+<script src="config.js?v=8"></script>
+<script src="stats.js?v=8"></script>
 </body>
 </html>
