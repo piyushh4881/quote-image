@@ -28,22 +28,18 @@ canvas{width:100%;height:auto;display:block;box-shadow:0 6px 24px #0004}
 <body>
 <aside>
 <h1>Quote Studio</h1>
-<label for="text">Your texts</label>
-<textarea id="text" rows="10">The quiet hours know
-my name *better than noon does*.
-— your name
-
----
-
-Some days I am the question,
-__some days the slow answer__.
-— your name</textarea>
-<small>Separate cards with a line of ---. Start an author line with —. Use *highlight* and __underline__.</small>
-
-<label for="files">Your background images</label>
+<label for="author">Author, added to every card</label>
+<input id="author" value="Jeff Buckley">
+<label for="text">Next quote</label>
+<textarea id="text" rows="5" placeholder="Paste one quote, then press Add quote"></textarea>
+<button class="main" id="add">Add quote</button>
+<small>Ctrl+Enter also adds. To paste several at once, put a line of --- between them.</small>
+<label for="files">Background images</label>
 <input id="files" type="file" accept="image/*" multiple>
-<small>Pick as many as you like. Leave empty to use paper and solid styles.</small>
-
+<small>Images repeat in order if you have fewer than quotes.</small>
+<button id="shuffle">Shuffle images</button>
+<button id="clearImg">Remove all images</button>
+<button id="clearQ">Remove all quotes</button>
 <label for="style">Style</label>
 <select id="style"></select>
 
@@ -64,7 +60,8 @@ __some days the slow answer__.
 <label for="size">Text size</label><input id="size" type="range" min="28" max="100" value="56">
 <label for="pos">Text position, top to bottom</label><input id="pos" type="range" min="0" max="100" value="50">
 <label for="dim">Image overlay strength</label><input id="dim" type="range" min="0" max="85" value="45">
-<button class="main" id="all">Download all as PNG</button>
+<button class="main" id="all">Download all, one by one</button>
+<small id="status" role="status"></small>
 </aside>
 <main id="out" aria-live="polite"></main>
 
@@ -133,7 +130,7 @@ function grain(ctx,W,H){
 function draw(canvas,text,img){
   const s=STYLES[$('style').value],W=1080,H=+$('ratio').value,ctx=canvas.getContext('2d');
   canvas.width=W;canvas.height=H;
-  const {body,author}=parse(text);
+  const parsed=parse(text),body=parsed.body,author=parsed.author||$('author').value.trim();
   let ink=s.ink;
   ctx.fillStyle=s.bg;ctx.fillRect(0,0,W,H);
   if(img){
@@ -190,43 +187,96 @@ function draw(canvas,text,img){
     ctx.fillStyle=g;ctx.fillRect(44,H*.72,W-88,H*.28-60);
   }
 }
+let quotes=[],swapFrom=null;
+try{quotes=JSON.parse(localStorage.getItem('quotes')||'[]').map(t=>({t,img:null}));
+  const a=localStorage.getItem('author');if(a!==null)$('author').value=a;}catch(e){}
+const say=m=>$('status').textContent=m;
+function keep(){try{localStorage.setItem('quotes',JSON.stringify(quotes.map(q=>q.t)));localStorage.setItem('author',$('author').value);}catch(e){}}
+// A card without its own choice takes images in order, repeating as needed
+const imageOf=n=>images.length?(quotes[n].img??n%images.length):null;
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;}
 function render(){
-  const texts=$('text').value.split(/^\s*---\s*$/m).filter(t=>t.trim());
-  let jobs=[];
-  if(!images.length) jobs=texts.map(t=>[t]);
-  else if($('pair').value==='all') images.forEach(i=>texts.forEach(t=>jobs.push([t,i])));
-  else if(texts.length) for(let n=0;n<Math.max(texts.length,images.length);n++) jobs.push([texts[n%texts.length],images[n%images.length]]);
-  const out=$('out');out.textContent=jobs.length?'':'Type some text on the left to make your first card.';
-  jobs.forEach(([t,img],n)=>{
-    const fig=document.createElement('figure'),c=document.createElement('canvas'),b=document.createElement('button');
-    c.setAttribute('role','img');c.setAttribute('aria-label',t);
-    b.textContent='Download PNG';b.onclick=()=>save(c,n);
-    fig.append(c,b);out.append(fig);draw(c,t,img);
+  const out=$('out');
+  out.textContent=quotes.length?'':'Add your first quote on the left.';
+  quotes.forEach((q,n)=>{
+    const fig=document.createElement('figure'),c=document.createElement('canvas');
+    c.setAttribute('role','img');c.setAttribute('aria-label',q.t);
+    fig.append(c,button('Download PNG',()=>save(c,n)),button('Copy and open Substack',()=>toSubstack(c,n)));
+    if(images.length>1) fig.append(
+      button('Next image',()=>{q.img=(imageOf(n)+1)%images.length;render();}),
+      button(swapFrom===n?'Cancel swap':swapFrom===null?'Swap image':'Swap with this',()=>swap(n)));
+    fig.append(button('Remove quote',()=>{quotes.splice(n,1);swapFrom=null;keep();render();}));
+    out.append(fig);
+    draw(c,q.t,images.length?images[imageOf(n)]:undefined);
   });
 }
-function save(c,n){
-  c.toBlob(blob=>{
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-    a.download=`quote-${n+1}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-  });
+function swap(n){
+  if(swapFrom===null){swapFrom=n;say('Now choose the card to swap with.');}
+  else{
+    if(swapFrom!==n){const a=imageOf(swapFrom),b=imageOf(n);quotes[swapFrom].img=b;quotes[n].img=a;}
+    swapFrom=null;say('');
+  }
+  render();
 }
-$('all').onclick=()=>document.querySelectorAll('canvas').forEach((c,n)=>setTimeout(()=>save(c,n),n*350));
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
+async function save(c,n){
+  const a=document.createElement('a');a.href=URL.createObjectURL(await toBlob(c));
+  a.download=`quote-${String(n+1).padStart(2,'0')}.png`;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+async function toSubstack(c,n){
+  try{
+    await navigator.clipboard.write([new ClipboardItem({'image/png':toBlob(c)})]);
+    say('Image copied. Start a Note and paste it (Ctrl+V or Cmd+V).');
+  }catch(e){
+    await save(c,n);say('Copy was blocked, so the image was downloaded. Attach it to your Note.');
+  }
+  window.open('https://substack.com/home','_blank','noopener');
+}
+function add(){
+  const parts=$('text').value.split(/^\s*---\s*$/m).map(t=>t.trim()).filter(Boolean);
+  if(!parts.length)return say('Type or paste a quote first.');
+  parts.forEach(t=>quotes.push({t,img:null}));
+  $('text').value='';$('text').focus();say(`${quotes.length} quotes, ${images.length} images.`);keep();render();
+}
+$('add').onclick=add;
+$('text').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))add();};
+$('all').onclick=async()=>{
+  const all=[...document.querySelectorAll('canvas')];
+  if(!all.length)return say('Add a quote first.');
+  for(const [n,c] of all.entries()){
+    say(`Downloading ${n+1} of ${all.length}`);await save(c,n);
+    await new Promise(r=>setTimeout(r,400));
+  }
+  say('Done. If only one file arrived, allow multiple downloads in your browser.');
+};
+$('shuffle').onclick=()=>{
+  if(images.length<2)return say('Add at least two images to shuffle.');
+  const order=quotes.map((q,n)=>imageOf(n));
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  quotes.forEach((q,n)=>q.img=order[n]);render();
+};
+$('clearImg').onclick=()=>{images=[];swapFrom=null;quotes.forEach(q=>q.img=null);say('Images removed.');render();};
+$('clearQ').onclick=e=>{
+  const b=e.target;
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Click again to remove all';setTimeout(()=>{delete b.dataset.sure;b.textContent='Remove all quotes';},3000);return;}
+  quotes=[];swapFrom=null;keep();render();
+};
 $('files').onchange=async e=>{
   const results=await Promise.allSettled([...e.target.files].map(f=>createImageBitmap(f)));
-  images=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
-  const bad=results.length-images.length;
+  const good=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
+  images.push(...good);e.target.value='';
+  const bad=results.length-good.length;
+  say(`${images.length} images ready.`+(bad?` ${bad} could not be read; use JPG, PNG or WebP.`:''));
   render();
-  if(bad)alert(bad+' file(s) could not be read. Try JPG, PNG or WebP.');
 };
 let timer;
 document.querySelector('aside').addEventListener('input',e=>{
-  if(e.target.id==='files')return;
-  clearTimeout(timer);timer=setTimeout(render,200);
+  if(e.target.id==='files'||e.target.id==='text')return;
+  clearTimeout(timer);timer=setTimeout(()=>{keep();render();},200);
 });
-// Canvas needs the web fonts loaded before drawing; fall back if offline
 render();
 Promise.allSettled(['40px "EB Garamond"','italic 40px "EB Garamond"','40px Spectral','40px "IM Fell English"','40px "IM Fell English SC"'].map(f=>document.fonts.load(f))).then(render);
-document.fonts.ready.then(render);
 </script>
 </body>
 </html>
