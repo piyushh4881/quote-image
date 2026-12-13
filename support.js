@@ -11,20 +11,27 @@
   const masked = name.slice(0, 2) + '••••' + (bank ? '@' + bank : '');
   const amount = () => Math.max(1, Math.round(+el('amount').value) || 1);
   el('upi').hidden = !upi;
-  el('upiPay').onclick = () => {
-    location.href = 'upi://pay?' + new URLSearchParams({ pa: upi, pn: 'Piyush', am: amount(), cu: 'INR' }).toString().replace(/\+/g, '%20');
-  };
+  const link = base => base + '?' + new URLSearchParams({ pa: upi, pn: 'Piyush', am: amount(), cu: 'INR' }).toString().replace(/\+/g, '%20');
+  // App buttons only on phones and tablets; computers use the QR code
+  el('apps').hidden = !matchMedia('(pointer: coarse)').matches;
+  document.querySelectorAll('[data-app]').forEach(b => b.onclick = () => { location.href = link(b.dataset.app); });
   el('copyUpi').textContent = 'Copy UPI ID (' + masked + ')';
   el('copyUpi').onclick = async () => {
     try { await navigator.clipboard.writeText(upi); el('copyUpi').textContent = 'Copied (' + masked + ')'; }
     catch (e) { el('copyUpi').textContent = upi; }
   };
-  el('showQr').onclick = () => {
-    el('qr').onerror = () => { el('qr').hidden = true; el('showQr').textContent = 'QR code not available'; };
-    el('qr').src = el('qr').dataset.src;
+  const drawQr = () => {
+    const code = qrcode(0, 'M');
+    code.addData(link('upi://pay'));
+    code.make();
+    el('qr').src = code.createDataURL(6, 24);
     el('qr').hidden = false;
+    el('showQr').textContent = 'QR code for ₹' + amount();
   };
-  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { el('amount').value = b.dataset.a; });
+  el('showQr').onclick = drawQr;
+  const changed = () => { if (!el('qr').hidden) drawQr(); };
+  el('amount').oninput = changed;
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { el('amount').value = b.dataset.a; changed(); });
   let any = !!upi;
   for (const [id, url] of [['india', cfg.indiaLink || ''], ['world', cfg.worldLink || '']]) {
     if (url.startsWith('https://')) { el(id).href = url; el(id).hidden = false; any = true; }

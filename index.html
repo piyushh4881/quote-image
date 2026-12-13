@@ -33,6 +33,7 @@ footer{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:cen
 footer button{width:auto;margin:0}
 a{color:var(--accent)}
 dialog{width:min(380px,92vw);max-height:90dvh;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#qr{image-rendering:pixelated;background:#fff}
 dialog img{display:block;width:min(220px,100%);margin:12px auto}
 .amounts{display:flex;gap:8px}.amounts button{margin:0}
 .pay{display:flex;align-items:center;justify-content:center;border:1px solid var(--accent);border-radius:4px;margin-top:12px}
@@ -92,8 +93,14 @@ dialog img{display:block;width:min(220px,100%);margin:12px auto}
 <p>India: pay by UPI</p>
 <div class="amounts"><button data-a="29">₹29</button><button data-a="99">₹99</button><button data-a="499">₹499</button></div>
 <label for="amount">Or your own amount (₹)</label><input id="amount" type="number" min="1" inputmode="numeric" value="99">
-<a class="pay" id="upiPay">Open UPI app</a>
-<img id="qr" src="upi-qr.png" alt="UPI QR code for Piyush">
+<div id="apps" hidden>
+<button class="pay" data-app="tez://upi/pay">Google Pay</button>
+<button class="pay" data-app="phonepe://pay">PhonePe</button>
+<button class="pay" data-app="paytmmp://pay">Paytm</button>
+<button class="pay" data-app="upi://pay">Other UPI app</button>
+</div>
+<button id="showQr">Show QR code</button>
+<img id="qr" alt="UPI QR code for the chosen amount" hidden>
 <button id="copyUpi"></button>
 </div>
 <a class="pay" id="india" target="_blank" rel="noopener noreferrer" hidden>Cards and netbanking (India)</a>
@@ -104,6 +111,7 @@ dialog img{display:block;width:min(220px,100%);margin:12px auto}
 
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="qrcode.js"></script>
 <script src="support.js"></script>
 </body>
 </html>
