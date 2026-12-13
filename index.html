@@ -99,7 +99,8 @@ dialog img{display:block;width:min(220px,100%);margin:12px auto}
 <button class="pay" data-app="paytmmp://pay">Paytm</button>
 <button class="pay" data-app="upi://pay">Other UPI app</button>
 </div>
-<button id="showQr">Show QR code</button>
+<button id="showQr">Open QR for entered amount</button>
+<p id="qrNote" role="status"></p>
 <img id="qr" alt="UPI QR code for the chosen amount" hidden>
 <button id="copyUpi"></button>
 </div>
@@ -110,8 +111,8 @@ dialog img{display:block;width:min(220px,100%);margin:12px auto}
 </dialog>
 
 <script src="config.js"></script>
-<script src="app.js"></script>
-<script src="qrcode.js"></script>
-<script src="support.js"></script>
+<script src="app.js?v=4"></script>
+<script src="qrcode.js?v=4"></script>
+<script src="support.js?v=4"></script>
 </body>
 </html>

@@ -21,12 +21,14 @@
     catch (e) { el('copyUpi').textContent = upi; }
   };
   const drawQr = () => {
+    if (typeof qrcode !== 'function') { el('qrNote').textContent = 'qrcode.js is missing. Upload it next to index.html.'; return; }
     const code = qrcode(0, 'M');
     code.addData(link('upi://pay'));
     code.make();
     el('qr').src = code.createDataURL(6, 24);
     el('qr').hidden = false;
-    el('showQr').textContent = 'QR code for ₹' + amount();
+    el('qrNote').textContent = 'Scan with any UPI app to pay ₹' + amount();
+    el('qr').scrollIntoView({ block: 'nearest' });
   };
   el('showQr').onclick = drawQr;
   const changed = () => { if (!el('qr').hidden) drawQr(); };
