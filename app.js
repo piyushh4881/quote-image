@@ -59,8 +59,25 @@ function grain(ctx,W,H){
     ctx.fillRect(r()*W,r()*H,1+r()*3,1+r()*2);
   }
 }
+const pick={bg:'',ink:''};
+const isDark=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000<140;};
+// The chosen style, with any color or font choices laid on top
+function look(){
+  const s={...STYLES[$('style').value]};
+  if(pick.bg){s.bg=pick.bg;s.card=null;s.fade=false;s.ink=isDark(pick.bg)?'#f4f2ec':'#181715';}
+  if(pick.ink)s.ink=pick.ink;
+  if($('font').value)s.font=$('font').value;
+  return s;
+}
+function preview(){
+  const box=$('text').value.split(/^\s*---\s*$/m)[0].trim(),last=quotes.length-1;
+  const n=box?quotes.length:last;
+  const img=images.length?images[(!box&&quotes[last]?.img!=null)?quotes[last].img:Math.max(n,0)%images.length]:undefined;
+  draw($('preview'),box||quotes[last]?.t||'Your words appear here.',img);
+  $('goCards').textContent=`My cards (${quotes.length})`;
+}
 function draw(canvas,text,img){
-  const s=STYLES[$('style').value],W=1080,H=+$('ratio').value,ctx=canvas.getContext('2d');
+  const s=look(),W=1080,H=+$('ratio').value,ctx=canvas.getContext('2d');
   canvas.width=W;canvas.height=H;
   const parsed=parse(text),body=parsed.body,author=parsed.author||$('author').value.trim();
   let ink=s.ink;
@@ -70,7 +87,7 @@ function draw(canvas,text,img){
     ctx.drawImage(img,(W-img.width*k)/2,(H-img.height*k)/2,img.width*k,img.height*k);
     const light=['clean','mark','vintage','book','minimal'].includes($('style').value);
     ctx.globalAlpha=$('dim').value/100;ctx.fillStyle=light?s.bg:'#000';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
-    if(!light)ink='#fff';
+    if(!light&&!pick.ink)ink='#fff';
   } else if(s.card){
     ctx.fillStyle=s.card;ctx.beginPath();ctx.roundRect(40,40,W-80,H-80,36);ctx.fill();
   }
@@ -128,8 +145,9 @@ function keep(){try{localStorage.setItem('quotes',JSON.stringify(quotes.map(q=>q
 const imageOf=n=>images.length?(quotes[n].img??n%images.length):null;
 function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;}
 function render(){
+  preview();
   const out=$('out');
-  out.textContent=quotes.length?'':'Add your first quote on the left.';
+  out.textContent=quotes.length?'':'Cards you add appear here.';
   quotes.forEach((q,n)=>{
     const fig=document.createElement('figure'),c=document.createElement('canvas');
     c.setAttribute('role','img');c.setAttribute('aria-label',q.t);
@@ -208,7 +226,7 @@ function thumbs(){
     c.getContext('2d').drawImage(img,(112-img.width*k)/2,(112-img.height*k)/2,img.width*k,img.height*k);
     $('thumbs').append(c);
   });
-  $('count').textContent=images.length?images.length+' images added.':'No images yet. You can also drag images onto the page.';
+  $('count').textContent=images.length?images.length+' images added.':'No images yet. Your background color is used.';
 }
 async function addFiles(files){
   if(!files.length)return;
@@ -228,5 +246,16 @@ document.querySelector('aside').addEventListener('input',e=>{
   if(e.target.id==='files'||e.target.id==='text')return;
   clearTimeout(timer);timer=setTimeout(()=>{keep();render();},200);
 });
+document.addEventListener('input',e=>{
+  if(e.target.type==='color'){choose(e.target.dataset.group,e.target.value,e.target);}
+  preview();
+});
+function choose(group,color,el){
+  pick[group]=color;
+  document.querySelectorAll(`.sw[data-group="${group}"] > *`).forEach(x=>x.setAttribute('aria-pressed',x===el));
+}
+document.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>{choose(b.parentElement.dataset.group,b.dataset.c,b);render();});
+$('font').onchange=()=>document.fonts.load('40px '+($('font').value||'serif')).finally(render);
+$('dl').onclick=()=>save($('preview'),Math.max(0,quotes.length-1));
 render();
 Promise.allSettled(['40px "EB Garamond"','italic 40px "EB Garamond"','40px Spectral','40px "IM Fell English"','40px "IM Fell English SC"'].map(f=>document.fonts.load(f))).then(render);

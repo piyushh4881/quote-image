@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quote Studio</title>
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Spectral:ital,wght@0,400;1,400&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Spectral:ital,wght@0,400;1,400&family=Special+Elite&family=Playfair+Display&family=Caveat&family=Inter&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#e8ebe6;--panel:#fafaf6;--field:#f0f2ec;--ink:#1c2420;--muted:#5d6a63;--line:#d3d9d0;--accent:#2f6b55;--on:#fff;--soft:#dcebe2}
 @media(prefers-color-scheme:dark){:root{--bg:#121715;--panel:#1b221f;--field:#232c28;--ink:#e8ede8;--muted:#9daba3;--line:#323d38;--accent:#8fd0b2;--on:#10231b;--soft:#24382f}}
@@ -53,6 +53,23 @@ dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;pad
 }
 .nav{display:flex;align-items:center;min-height:44px;padding:0 6px}
 @media(max-width:480px){header{gap:6px;padding-left:10px;padding-right:10px}h1{font-size:20px}header button{padding:8px 11px}}
+body{grid-template-areas:"head head" "side live" "side cards" "foot foot";grid-template-rows:auto auto minmax(0,1fr) auto}
+header{grid-area:head}aside{grid-area:side}#live{grid-area:live}main{grid-area:cards}footer{grid-area:foot}
+#live{padding:12px 16px;border-bottom:1px solid var(--line);text-align:center;min-width:0}
+#preview{width:auto;max-width:100%;max-height:38vh;margin:0 auto;box-shadow:0 4px 16px #0003}
+.row{display:flex;gap:8px;justify-content:center}.row>*{flex:0 1 180px;margin:8px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:12px;text-decoration:none;background:var(--field)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button,.sw input{width:40px;height:40px;min-height:40px;margin:0;padding:0;border-radius:12px}
+.sw button[data-c=""]{width:56px;font-size:14px}
+.sw [aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+aside h2{font-size:21px;margin:18px 0 0}
+@media(max-width:760px){
+#live{position:sticky;top:calc(65px + env(safe-area-inset-top));z-index:4;background:var(--bg);padding:8px 12px}
+#preview{max-height:30vh}
+main{scroll-margin-top:60vh}
+}
+@media(max-height:500px){#live{position:static}}
 </style>
 </head>
 <body>
@@ -62,43 +79,38 @@ dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;pad
 <button id="reset">Reset</button>
 <button class="main" id="support">♥ Support</button>
 </header>
+<section id="live">
+<canvas id="preview" role="img" aria-label="Live preview"></canvas>
+<div class="row"><button class="main" id="dl">Download this</button><a class="btn" href="#out" id="goCards">My cards (0)</a></div>
+<small id="status" role="status"></small>
+</section>
 <aside>
-<label for="author">Author, added to every card</label>
+<h2>1. Write</h2>
+<label for="text">Quote</label>
+<textarea id="text" rows="4" placeholder="Type or paste a quote"></textarea>
+<label for="author">Author</label>
 <input id="author" value="Jeff Buckley">
-<label for="text">Next quote</label>
-<textarea id="text" rows="5" placeholder="Paste one quote, then press Add quote"></textarea>
-<button class="main" id="add">Add quote</button>
-<small>Ctrl+Enter also adds. To paste several at once, put a line of --- between them.</small>
-<label for="files">Background images</label>
-<input id="files" type="file" accept="image/*" multiple>
-<small id="count">No images yet. You can also drag images onto the page.</small>
-<div id="thumbs"></div>
-<small>Images repeat in order if you have fewer than quotes.</small>
-<button id="shuffle">Shuffle images</button>
-<button id="clearImg">Remove all images</button>
-<button id="clearQ">Remove all quotes</button>
-<label for="style">Style</label>
-<select id="style"></select>
-
-<label for="pair">With several images and texts</label>
-<select id="pair">
-<option value="cycle">Pair them in order</option>
-<option value="all">Every text on every image</option>
-</select>
-
+<button class="main" id="add">Add to my cards</button>
+<small>For several quotes at once, put a line of --- between them.</small>
+<h2>2. Design</h2>
+<label for="style">Style</label><select id="style"></select>
+<label>Background color</label><div class="sw" data-group="bg"><button data-c="" aria-pressed="true">Auto</button><button data-c="#ffffff" aria-label="White" title="White" aria-pressed="false" style="background:#ffffff"></button><button data-c="#f3ead8" aria-label="Cream" title="Cream" aria-pressed="false" style="background:#f3ead8"></button><button data-c="#141414" aria-label="Black" title="Black" aria-pressed="false" style="background:#141414"></button><button data-c="#a9bfae" aria-label="Sage" title="Sage" aria-pressed="false" style="background:#a9bfae"></button><button data-c="#24453a" aria-label="Forest" title="Forest" aria-pressed="false" style="background:#24453a"></button><button data-c="#1d2a44" aria-label="Navy" title="Navy" aria-pressed="false" style="background:#1d2a44"></button><button data-c="#e8c4bd" aria-label="Blush" title="Blush" aria-pressed="false" style="background:#e8c4bd"></button><button data-c="#5a2233" aria-label="Wine" title="Wine" aria-pressed="false" style="background:#5a2233"></button><input type="color" data-group="bg" aria-label="Custom bg color" value="#888888"></div>
+<label>Text color</label><div class="sw" data-group="ink"><button data-c="" aria-pressed="true">Auto</button><button data-c="#161616" aria-label="Black" title="Black" aria-pressed="false" style="background:#161616"></button><button data-c="#ffffff" aria-label="White" title="White" aria-pressed="false" style="background:#ffffff"></button><button data-c="#f3ead8" aria-label="Cream" title="Cream" aria-pressed="false" style="background:#f3ead8"></button><button data-c="#4a3222" aria-label="Brown" title="Brown" aria-pressed="false" style="background:#4a3222"></button><button data-c="#1f4d3a" aria-label="Green" title="Green" aria-pressed="false" style="background:#1f4d3a"></button><button data-c="#1f3a68" aria-label="Blue" title="Blue" aria-pressed="false" style="background:#1f3a68"></button><button data-c="#a4475a" aria-label="Rose" title="Rose" aria-pressed="false" style="background:#a4475a"></button><button data-c="#c59b4b" aria-label="Gold" title="Gold" aria-pressed="false" style="background:#c59b4b"></button><input type="color" data-group="ink" aria-label="Custom ink color" value="#888888"></div>
+<label for="font">Font</label><select id="font"><option value=''>Style default</option><option value='"EB Garamond", serif'>Garamond</option><option value='"Playfair Display", serif'>Playfair</option><option value='"Special Elite", monospace'>Typewriter</option><option value='Caveat, cursive'>Handwritten</option><option value='Inter, sans-serif'>Modern</option><option value='"IM Fell English", serif'>Old English print</option></select>
 <label for="ratio">Shape</label>
-<select id="ratio">
-<option value="1350">Portrait 4:5</option>
-<option value="1080">Square</option>
-<option value="1920">Story 9:16</option>
-<option value="810">Landscape 4:3</option>
-</select>
-
+<select id="ratio"><option value="1350">Portrait 4:5</option><option value="1080">Square</option><option value="1920">Story 9:16</option><option value="810">Landscape 4:3</option></select>
 <label for="size">Text size</label><input id="size" type="range" min="28" max="100" value="56">
 <label for="pos">Text position, top to bottom</label><input id="pos" type="range" min="0" max="100" value="50">
-<label for="dim">Image overlay strength</label><input id="dim" type="range" min="0" max="85" value="45">
+<h2>3. Photos (optional)</h2>
+<input id="files" type="file" accept="image/*" multiple aria-label="Background images">
+<small id="count">No images yet. Your background color is used.</small>
+<div id="thumbs"></div>
+<label for="dim">Photo overlay strength</label><input id="dim" type="range" min="0" max="85" value="45">
+<button id="shuffle">Shuffle images</button>
+<button id="clearImg">Remove all images</button>
+<h2>4. Finish</h2>
 <button class="main" id="all">Download all, one by one</button>
-<small id="status" role="status"></small>
+<button id="clearQ">Remove all quotes</button>
 </aside>
 <main id="out" aria-live="polite"></main>
 <footer>
@@ -129,8 +141,8 @@ dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;pad
 </dialog>
 
 <script src="config.js"></script>
-<script src="app.js?v=5"></script>
-<script src="qrcode.js?v=5"></script>
-<script src="support.js?v=5"></script>
+<script src="app.js?v=6"></script>
+<script src="qrcode.js?v=6"></script>
+<script src="support.js?v=6"></script>
 </body>
 </html>
